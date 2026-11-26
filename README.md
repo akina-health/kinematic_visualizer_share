@@ -161,6 +161,10 @@ at the top of the file (`T`).
   (elbow→wrist) against the trunk's anterior axis, both projected onto the plane perpendicular to the
   humerus (0° = forearm forward, + = external); only while the elbow is flexed ≥ 20° and the humerus
   elevated ≤ 45°; maxima held 0.3 s. Thresholds in `T.er0` are provisional.
+* **Arm never raised**: an elevation or external-rotation clip in which neither arm gets above
+  45° (p95) is still scored as measured (usually 0) and flagged ⚠ for review — a severely restricted
+  shoulder and a tracking failure look the same in the data, so check the video. Only a tracked
+  person far smaller than the subject's usual size makes an item *not available*.
 * **Tested arm**: for side-named clips the arm in the file name. Otherwise the side with the larger sustained elevation (or hand height). Ambiguous
   frontal clips take the arm the other clips of the same role agree on, and a subject-level check
   flags inconsistent roles.

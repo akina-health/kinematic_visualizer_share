@@ -28,7 +28,7 @@
     medianWin: 5,             // frames, spike rejection before any peak/threshold
     holdS: 0.3,               // an elevation peak must be held this long
     poseHoldS: 0.5,           // a rotation pose must be held this long
-    minElevationDeg: 45,      // an elevation / external-rotation clip whose arms never exceed this is a tracking failure
+    minElevationDeg: 45,      // an elevation / external-rotation clip whose arms never exceed this is flagged (severe restriction or tracking failure) and scored as measured
     trackingHeightRatio: 0.7, // bbox height below this fraction of the subject's median: another object was tracked
     armRatio: 1.5,            // tested-arm detection: dominant side must exceed the other by this factor (angles)
     armHandGapM: 0.15,        // tested-arm detection for hand height: dominant hand at least this much higher (m)
@@ -156,17 +156,24 @@
     if (arm.forced && !arm.fromName) notes.push(`arm taken from the other ${trial.clip.role || ''} clips: this clip alone is ambiguous`);
   }
 
-  /** Clip-level sanity: did the tracker follow a person of plausible size who actually raised an arm? */
-  function trackingProblem(trial, needsElevation) {
-    const H = trial.H, usable = H.usable();
+  /** Clip-level sanity: did the tracker follow a person of plausible size? (Makes the item not available.) */
+  function trackingProblem(trial) {
     if (trial.tracking && trial.tracking.ratio < T.trackingHeightRatio) {
       return `tracked person is ${Math.round(trial.tracking.ratio * 100)} % of the subject's usual height in the image — the tracker followed someone else (e.g. the therapist at the frame edge) and kept that position`;
     }
-    if (needsElevation) {
-      const peak = Math.max(H.percentile(H.maskNaN(H.angle('right_shoulder_elevation'), usable), 0.95), H.percentile(H.maskNaN(H.angle('left_shoulder_elevation'), usable), 0.95));
-      if (!(peak >= T.minElevationDeg)) return `no arm rises above ${T.minElevationDeg}° in this clip (p95 ${isNaN(peak) ? '—' : peak.toFixed(0)}°) — tracking failure or wrong clip`;
-    }
     return null;
+  }
+
+  /**
+   * Flag (not a failure) for an elevation / external-rotation clip in which no arm gets above
+   * T.minElevationDeg: a patient with a severely restricted shoulder looks exactly like a tracking
+   * failure here, so the item is scored as measured (usually 0) and the clip is marked for review.
+   */
+  function lowElevationFlag(trial) {
+    const H = trial.H, usable = H.usable();
+    const peak = Math.max(H.percentile(H.maskNaN(H.angle('right_shoulder_elevation'), usable), 0.95), H.percentile(H.maskNaN(H.angle('left_shoulder_elevation'), usable), 0.95));
+    if (peak >= T.minElevationDeg) return null;
+    return `no arm rises above ${T.minElevationDeg}° in this clip (p95 ${isNaN(peak) ? '—' : peak.toFixed(0)}°) — scored as measured; check the video: severe restriction, or tracking failure / wrong clip`;
   }
 
   /** Trunk tilt in the image (deg from image-up) during the neutral start, from 2-D keypoints. */
@@ -187,7 +194,7 @@
   // ---------------------------------------------------------------------------
   function analyzeElevation(trial, itemId, forceSide, fromName) {
     const H = trial.H, out = trial.out, usable = H.usable();
-    const problem = trackingProblem(trial, true);
+    const problem = trackingProblem(trial);
     if (problem) return { points: NaN, max: 10, status: 'not_available', reason: problem, flags: [], notes: [], value: NaN, text: '—', frame: -1, side: null, arm: null };
     const arm = detectArm(H, usable, 'elevation', forceSide, fromName), side = arm.side;
     const hold = Math.max(1, Math.round(T.holdS * H.fps));
@@ -212,6 +219,8 @@
     const primaryName = e2 ? 'humerus in the image (2-D)' : 'shoulder→wrist vs gravity (3-D)';
     const peak = H.heldMax(primary, hold), peakHt = H.heldMax(ht, hold);
     const flags = [];
+    const low = lowElevationFlag(trial);
+    if (low) flags.push(low);
     const f = peak.frame;
     const notes = [];
     let elbow = NaN, bend = NaN;
@@ -269,7 +278,7 @@
     const H = trial.H, out = trial.out, usable = H.usable();
     const items = {};
     const fail = (reason, side, arm) => { for (const id of ITEM_ORDER) if (ITEM_INFO[id].pose) items[id] = { points: NaN, max: 2, status: 'not_available', reason, flags: [], notes: [], value: NaN, text: '—', frame: -1, side: side || null }; return { items, side: side || null, arm: arm || null }; };
-    const problem = trackingProblem(trial, true);
+    const problem = trackingProblem(trial);
     if (problem) return fail(problem);
     const arm = detectArm(H, usable, 'elevation', forceSide, fromName), side = arm.side;
     const hand = H.hand(side);
@@ -307,6 +316,8 @@
     const runs = H.runs(labels, minRun, ['none', 'gap', 'uncertain']);
     const uncertainRuns = H.runs(labels, minRun, ['none', 'gap', 'full_elevation', 'neck_back', 'neck_front', 'vertex_back', 'vertex_front']);
     const flagsCommon = [], notesCommon = [];
+    const low = lowElevationFlag(trial);
+    if (low) flagsCommon.push(low);
     armRemarks(trial, arm, flagsCommon, notesCommon, `tested arm uncertain (right/left p95 elevation ${r1(arm.score.right)}° / ${r1(arm.score.left)}°)`);
 
     let total = 0;
@@ -384,7 +395,7 @@
   // ---------------------------------------------------------------------------
   function analyzeInternalRotation(trial, forceSide, fromName) {
     const H = trial.H, out = trial.out, usable = H.usable();
-    const problem = trackingProblem(trial, false);
+    const problem = trackingProblem(trial);
     if (problem) return { side: null, arm: null, points: NaN, max: 10, status: 'not_available', reason: problem, flags: [], notes: [], value: NaN, text: '—', frame: -1 };
     const arm = detectArm(H, usable, 'hand', forceSide, fromName), side = arm.side;
     const hand = H.hand(side);
@@ -437,7 +448,7 @@
   function analyzeExternalRotationZero(trial, forceSide, fromName) {
     const H = trial.H, out = trial.out, usable = H.usable(), E = T.er0;
     const na = (reason, side, arm) => ({ side: side || null, arm: arm || null, points: NaN, max: 0, status: 'not_available', reason, flags: [], notes: [], value: NaN, unit: 'deg', text: '—', frame: -1 });
-    const problem = trackingProblem(trial, false);
+    const problem = trackingProblem(trial);
     if (problem) return na(problem);
     const arm = detectArm(H, usable, 'elevation', forceSide, fromName), side = arm.side;
     if (!H.hasAngle(side + '_elbow_flexion')) return na('elbow angles missing in the export', side, arm);

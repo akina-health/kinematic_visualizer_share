@@ -268,13 +268,23 @@ test('full elevation counts with a bent elbow when the hand is clearly above the
   assert.equal(a.er_full_elevation.points, 2, a.er_full_elevation.text);
 });
 
-test('a clip whose arms never rise, or whose tracked box is far too small, yields not-available items instead of 0 points', () => {
+test('a clip whose arms never rise is scored as measured and flagged; a far too small tracked box yields not-available items', () => {
+  // severely restricted shoulder (or tracking failure): scored, not hidden, and marked for review
   const flat = hold({ side: 'right', elevation: 15, plane: 0, elbowFlex: 5 }, 3);
   const ctx = makeContext({ report: {}, trials: [{ index: 0, stem: 'ER', dataset: dataset(flat), clip: { movement: 'External_Rotation', role: 'Affected', items: ITEM_ORDER.filter(i => i.startsWith('er_')) } }] });
   const a = byId(computeMetrics(ctx), 'Affected');
-  assert.equal(a.er_neck_back.status, 'not_available');
-  assert.match(a.er_neck_back.reason, /no arm rises/);
-  assert.ok(Number.isNaN(a.er_neck_back.points));
+  assert.equal(a.er_neck_back.status, 'warn');
+  assert.equal(a.er_neck_back.points, 0);
+  assert.ok(a.er_neck_back.flags.some(f => /no arm rises above 45° .* scored as measured/.test(f)));
+
+  for (const [elev, pts] of [[25, 0], [40, 2]]) {
+    const low = dataset([...ramp(10, elev, 1, 'left', 0), ...hold({ side: 'left', elevation: elev, plane: 0, elbowFlex: 5 }, 1), ...ramp(elev, 10, 1, 'left', 0)]);
+    const m = computeMetrics(makeContext({ report: {}, trials: [{ index: 0, stem: 'L', dataset: low, clip: { movement: 'Abduction', role: 'Affected', items: ['elevation_lateral'] } }] }));
+    const it = byId(m, 'Affected').elevation_lateral;
+    assert.equal(it.status, 'warn', `${elev}°: ${it.reason}`);
+    assert.equal(it.points, pts, `${elev}° -> ${it.text}`);
+    assert.ok(it.flags.some(f => /no arm rises above 45°/.test(f)));
+  }
 
   // small tracked box (therapist at the frame edge) on an otherwise fine elevation clip
   const good = dataset([...ramp(10, 160, 2, 'right', 0), ...hold({ side: 'right', elevation: 160, plane: 0, elbowFlex: 5 }, 1)]);
