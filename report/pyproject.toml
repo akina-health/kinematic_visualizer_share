@@ -3,6 +3,7 @@ name = "kinviz-report"
 version = "0.1.0"
 description = "Assembles a self-contained Constant-score HTML report from Akina Labs exports (ISB angles, 3-D landmarks) and the source videos."
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = []
 
 [project.scripts]

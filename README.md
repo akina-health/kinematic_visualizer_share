@@ -217,3 +217,11 @@ video, dataset}]}` plus one base64 video block per trial.
 * There are no 2-D keypoints, bounding boxes or meshes: the 2-D keypoint toggle is disabled, the
   bounding-box checks (image edge, tracked-person switch and size) never fire, and there is no mesh.
 * Videos may be variable-frame-rate conversions from webm; synchronisation is time-based.
+
+## License
+
+MIT — see [LICENSE](LICENSE). The software is provided "as is", without warranty of any kind,
+and the authors and copyright holders accept no liability arising from its use.
+
+This is research software. It is not a medical device and its output is not intended for
+diagnosis, treatment or other clinical decisions.
