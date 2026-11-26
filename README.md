@@ -225,3 +225,13 @@ and the authors and copyright holders accept no liability arising from its use.
 
 This is research software. It is not a medical device and its output is not intended for
 diagnosis, treatment or other clinical decisions.
+
+The license covers the code in this repository only:
+
+* **Akina Labs is separate.** The input files are exports from Akina Labs, a separate product
+  under its own terms. Producing them requires an Akina Labs account (or exports provided by
+  Akina). This license grants no rights to Akina Labs.
+* **No trademark rights.** The license does not grant permission to use the name "Akina", its
+  logos or other trademarks, other than as needed to describe where the code comes from.
+* **No data.** The license does not cover any recordings or exports processed with this code;
+  those remain subject to their own consent and data-protection terms.
