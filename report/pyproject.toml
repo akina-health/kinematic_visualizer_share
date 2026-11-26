@@ -1,0 +1,22 @@
+[project]
+name = "kinviz-report"
+version = "0.1.0"
+description = "Assembles a self-contained Constant-score HTML report from Akina Labs exports (ISB angles, 3-D landmarks) and the source videos."
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+kinviz-report = "kinviz_report.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kinviz_report"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

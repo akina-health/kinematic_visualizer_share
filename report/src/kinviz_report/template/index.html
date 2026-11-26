@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem('kinviz-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<title>{{TITLE}}</title>
+<style>
+{{CSS}}
+</style>
+</head>
+<body data-status="loading">
+<div id="loading" class="loading"><div class="spinner"></div><div id="loading-text">Decoding embedded data…</div></div>
+<pre id="errors" class="errors" hidden></pre>
+
+<header class="topbar">
+  <div>
+    <h1 id="title">{{TITLE}}</h1>
+    <div id="subtitle" class="muted"></div>
+  </div>
+  <nav class="jump">
+    <a href="#score" id="jump-score">Score</a>
+    <a href="#status">Status</a>
+    <a href="#playback">Video &amp; 3D</a>
+    <a href="#results">Results</a>
+    <button id="theme-toggle" class="btn ghost" title="Toggle light/dark">◐</button>
+  </nav>
+</header>
+
+<main>
+  <section id="score" class="card" hidden>
+    <h2>Constant score · range of motion</h2>
+    <div id="score-totals" class="score-totals"></div>
+    <ul id="score-flags" class="flags"></ul>
+    <table id="score-table" class="score"></table>
+    <div class="muted small">Points follow Constant &amp; Murley (1987): forward and lateral elevation 0–10 by 30° bands, external rotation 2 points per held pose, internal rotation 0–10 by the level the hand reaches behind the back. Items without a complete recording are shown as <em>not available</em> and excluded from the total. Click a value to open the clip at that moment.</div>
+  </section>
+
+  <section id="status" class="card">
+    <details id="status-details">
+      <summary class="status-summary">
+        <h2>Processing status</h2>
+        <span id="status-brief" class="status-brief"></span>
+      </summary>
+      <div class="status-body">
+        <div id="manifest-wrap">
+          <h3>Recordings</h3>
+          <table id="manifest" class="manifest"></table>
+        </div>
+        <h3 id="clip-status-title">Selected clip</h3>
+        <div class="status-grid">
+          <div>
+            <h3>Checks</h3>
+            <ul id="checks" class="checks"></ul>
+          </div>
+          <div>
+            <h3>Trial</h3>
+            <table id="meta-table" class="kv"></table>
+          </div>
+        </div>
+        <h3>Frame timeline <span class="muted small">(click to seek)</span></h3>
+        <div class="timeline-wrap">
+          <canvas id="timeline" height="28"></canvas>
+          <div class="legend small">
+            <span><i class="sw" style="background:var(--tl-valid)"></i>valid</span>
+            <span><i class="sw" style="background:var(--status-critical)"></i>invalid / no pose</span>
+            <span><i class="sw" style="background:var(--status-warning)"></i>bbox at image edge</span>
+            <span><i class="sw" style="background:var(--status-serious)"></i>IK failed</span>
+            <span><i class="sw" style="background:var(--status-info)"></i>bbox jump (person switch?)</span>
+          </div>
+        </div>
+        <details class="details">
+          <summary>Quality details</summary>
+          <div class="status-grid">
+            <table id="quality-table" class="kv"></table>
+            <table id="bones-table" class="kv"></table>
+          </div>
+          <pre id="quality-json" class="json"></pre>
+        </details>
+      </div>
+    </details>
+  </section>
+
+  <section id="playback" class="card">
+    <div class="section-head">
+      <h2>Source video &amp; 3D animation</h2>
+      <div class="trial-bar">
+        <button id="trial-prev" class="btn small" title="previous clip (P)">◂</button>
+        <select id="trial-select" title="clip"></select>
+        <button id="trial-next" class="btn small" title="next clip (N)">▸</button>
+        <span id="trial-status" class="pill"></span>
+      </div>
+    </div>
+    <div class="panes">
+      <div class="pane">
+        <div class="pane-head"><span>Video</span>
+          <label class="chk"><input type="checkbox" id="kp2d-toggle" checked> 2-D keypoints <kbd>K</kbd></label>
+        </div>
+        <div class="video-wrap" id="video-wrap">
+          <video id="video" muted playsinline preload="auto"></video>
+          <canvas id="kp2d" class="overlay"></canvas>
+          <div id="no-video" class="placeholder" hidden>No video embedded</div>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>3D joint centres</span>
+          <span class="controls-inline">
+            <button class="btn small" data-cam="frontal" title="1">Front</button>
+            <button class="btn small" data-cam="sagittal" title="2">Side</button>
+            <button class="btn small" data-cam="top" title="3">Top</button>
+            <label class="chk"><input type="checkbox" id="skel-toggle" checked> IK skeleton <kbd>S</kbd></label>
+            <label class="chk"><input type="checkbox" id="raw-toggle"> raw joints <kbd>R</kbd></label>
+            <label class="chk"><input type="checkbox" id="world-toggle"> camera-space motion <kbd>W</kbd></label>
+          </span>
+        </div>
+        <div class="viewer-wrap" id="viewer-wrap"><canvas id="viewer"></canvas></div>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button id="play" class="btn" title="Space">▶</button>
+      <button id="step-back" class="btn" title="←">◂</button>
+      <button id="step-fwd" class="btn" title="→">▸</button>
+      <input type="range" id="scrubber" min="0" max="1" step="1" value="0">
+      <span id="time-label" class="mono">0.000 s · f 0</span>
+      <select id="speed" title="[ ]">
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="loop-toggle" checked> loop <kbd>L</kbd></label>
+      <span id="frame-status" class="pill"></span>
+    </div>
+    <div class="muted small">Keys: space play/pause · ←/→ ±1 frame · shift ±10 · home/end · [ ] speed · L loop · N/P next/previous clip · 1/2/3 camera · S skeleton · R raw joints · K 2-D keypoints · W camera-space motion</div>
+  </section>
+
+  <section id="results" class="card">
+    <h2>Clip results <span id="results-clip" class="muted"></span></h2>
+    <div id="strips" class="strips"></div>
+    <div id="events" class="events"></div>
+    <div id="panels" class="panels"></div>
+    <h3>Summary</h3>
+    <table id="summary" class="summary"></table>
+  </section>
+
+  <footer class="muted small" id="footer"></footer>
+</main>
+
+<script id="dataset" type="application/json">{{DATA_JSON}}</script>
+{{PAYLOADS}}
+<script>{{THREE_BUNDLE}}</script>
+<script>{{CHART_LIB}}</script>
+<script>{{HELPERS_JS}}</script>
+<script>{{METRICS_JS}}</script>
+<script>{{UI_JS}}</script>
+<script>{{APP_JS}}</script>
+</body>
+</html>

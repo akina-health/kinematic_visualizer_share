@@ -1,0 +1,13 @@
+{
+  "name": "kinviz-report-vendor",
+  "private": true,
+  "description": "Build inputs for the vendored three.js/uPlot bundles shipped inside the report template. Not part of the runtime.",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.185.1",
+    "uplot": "1.6.32"
+  },
+  "scripts": {
+    "build": "sh build.sh"
+  }
+}

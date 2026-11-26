@@ -1,0 +1,10 @@
+/target/
+node_modules/
+report/vendor/package-lock.json
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# Subject recordings are patient data: never commit them.
+/sample_data/
