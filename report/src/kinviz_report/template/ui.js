@@ -89,6 +89,7 @@
       this.videos = [];     // every attached video follows the clock
       this._last = null;
       this._raf = null;
+      this._kick = 0;       // last time (ms) the watchdog restarted a stalled video
       this.frame = 0;
     }
     subscribe(fn) { this.subs.push(fn); }
@@ -105,7 +106,8 @@
       this.t = clamped;
       this.frame = this.H.nearestFrame(clamped);
       for (const v of this.videos) {
-        if (v.readyState < 1 || (fromVideo && v === this.video)) continue;
+        // the driving video is left alone only while it actually plays (a paused one must follow the clock)
+        if (v.readyState < 1 || (fromVideo && v === this.video && !v.paused)) continue;
         // while the driving video plays, followers are only nudged when they drift noticeably
         const tol = fromVideo ? 0.15 : 0.5 / this.H.fps;
         if (Math.abs(v.currentTime - clamped) > tol) v.currentTime = clamped;
@@ -114,18 +116,36 @@
     }
     seekFrame(i) { this.seek(this.H.time[Math.max(0, Math.min(this.H.N - 1, i))]); }
     step(n) { this.pause(); this.seekFrame(this.frame + n); }
+    /** Starts a video; safe while it is still seeking or loading (it then starts once it can). */
+    _start(v) {
+      v.playbackRate = this.rate;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+    /**
+     * While playing, restart any video that stopped on its own: after a seek it may not have been
+     * ready when play() was called, and an ended video stays paused when the clock loops. A video
+     * that ended because the pose runs a few frames longer is left on its last frame.
+     */
+    _watchdog(now) {
+      if (now - this._kick < 250) return;
+      for (const v of this.videos) {
+        if (!v.paused || v.ended || v.readyState < 1) continue;
+        if (Number.isFinite(v.duration) && this.t >= v.duration - 0.05) continue;
+        this._kick = now;
+        if (Math.abs(v.currentTime - this.t) > 0.5 / this.H.fps) v.currentTime = this.t;
+        this._start(v);
+      }
+    }
     play() {
       if (this.playing) return;
       if (this.t >= this.tMax - 1e-6) this.seek(0);
       this.playing = true;
       this._last = null;
-      for (const v of this.videos) {
-        if (v.readyState < 2) continue;
-        v.playbackRate = this.rate;
-        v.play().catch(() => {});
-      }
+      for (const v of this.videos) this._start(v);
       const tick = (now) => {
         if (!this.playing) return;
+        this._watchdog(now);
         let t;
         if (this.video && this.video.readyState >= 2 && !this.video.paused) {
           t = this.video.currentTime;
@@ -135,7 +155,11 @@
           this._last = now;
         }
         if (t >= this.tMax) {
-          if (this.loop) { this.seek(0); for (const v of this.videos) if (v.readyState >= 1) v.currentTime = 0; }
+          if (this.loop) {
+            this.seek(0);
+            this._last = null;
+            for (const v of this.videos) { if (v.readyState >= 1) v.currentTime = 0; this._start(v); }
+          }
           else { this.seek(this.tMax); this.pause(); return; }
         } else {
           this.seek(t, true);
